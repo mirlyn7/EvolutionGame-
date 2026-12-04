@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX EVOLVE — Roguelike Creature Evolution</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #070b14;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    .font-display {
+      font-family: 'Orbitron', sans-serif;
+    }
+    .glow-cyan {
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.25);
+    }
+    .glow-emerald {
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.35);
+    }
+    .glow-amber {
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+    }
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    .btn-3d:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    /* Custom scrollbar for lab upgrades on smaller viewports */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- TOP HEADER BAR -->
+  <header id="top-hud" class="hidden w-full px-3 py-2 sm:px-6 sm:py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between z-20 shrink-0">
+    <div class="flex items-center gap-3 sm:gap-5">
+      <div class="font-display font-black text-base sm:text-xl tracking-wider text-cyan-400">
+        APEX <span class="text-emerald-400">EVOLVE</span>
+      </div>
+      <div class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs sm:text-sm font-semibold">
+        ROUND <span id="hud-round" class="text-cyan-400 font-display">1</span><span id="hud-max-round" class="text-slate-400"> / 7</span>
+      </div>
+      <div id="hud-hearts" class="flex items-center gap-1 text-base sm:text-lg" title="Survival Lives">
+        <!-- Hearts injected by JS -->
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-4">
+      <div class="px-3 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/40 flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider text-emerald-300 font-semibold hidden sm:inline">Evo Points</span>
+        <span class="text-xs uppercase tracking-wider text-emerald-300 font-semibold sm:hidden">EVO</span>
+        <span id="hud-evo" class="font-display font-extrabold text-base sm:text-lg text-emerald-400">0</span>
+      </div>
+      <button id="btn-mute" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs sm:text-sm font-semibold" title="Toggle Sound">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT CONTAINER -->
+  <main class="relative flex-1 w-full h-full overflow-hidden flex items-center justify-center">
+
+    <!-- 1. TITLE & CLASS SELECTION SCREEN -->
+    <section id="screen-select" class="w-full h-full overflow-y-auto flex flex-col items-center justify-start sm:justify-center p-4 sm:p-6">
+      <div class="max-w-5xl w-full text-center mb-4 sm:mb-6">
+        <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold tracking-widest uppercase mb-2">
+          Bioluminescent Roguelike Prototype
+        </div>
+        <h1 class="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-300 mb-2">
+          APEX EVOLVE
+        </h1>
+        <p class="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
+          Select a base organism. Evolve stats &amp; mutations between rounds—never knowing which randomized survival trial comes next.
+        </p>
+      </div>
+
+      <!-- 3 BASE CREATURE CARDS -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 max-w-5xl w-full mb-4">
+        <!-- Quadruped -->
+        <div class="bg-slate-900/90 border-2 border-slate-800 hover:border-amber-500/70 rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all glow-amber/0 hover:shadow-xl">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-display font-bold text-lg text-amber-400">QUADRUPED</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30">
+                4 EVO PTS
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Four-legged predatory runner. Fast and strong out of the gate, with lower initial mutation flexibility.</p>
+            <div class="w-full h-32 bg-slate-950 rounded-xl border border-slate-800 mb-3 flex items-center justify-center overflow-hidden">
+              <canvas id="preview-quad" width="220" height="128"></canvas>
+            </div>
+            <div class="space-y-1.5 text-xs mb-4">
+              <div class="flex justify-between"><span class="text-slate-400">Speed</span><span class="font-bold text-cyan-400">★★★★☆ (4)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Strength</span><span class="font-bold text-rose-400">★★★★☆ (4)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Dexterity</span><span class="font-bold text-amber-400">★★☆☆☆ (2)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Perception</span><span class="font-bold text-purple-400">★★☆☆☆ (2)</span></div>
+            </div>
+          </div>
+          <button onclick="startGame('quadruped')" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-display font-extrabold text-sm tracking-wider shadow-lg">
+            EVOLVE QUADRUPED
+          </button>
+        </div>
+
+        <!-- Biped -->
+        <div class="bg-slate-900/90 border-2 border-slate-800 hover:border-cyan-500/70 rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all hover:shadow-xl">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-display font-bold text-lg text-cyan-400">BIPED</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30">
+                6 EVO PTS
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Upright agile organism. High base dexterity and perception with solid evolutionary adaptability.</p>
+            <div class="w-full h-32 bg-slate-950 rounded-xl border border-slate-800 mb-3 flex items-center justify-center overflow-hidden">
+              <canvas id="preview-biped" width="220" height="128"></canvas>
+            </div>
+            <div class="space-y-1.5 text-xs mb-4">
+              <div class="flex justify-between"><span class="text-slate-400">Speed</span><span class="font-bold text-cyan-400">★★★☆☆ (3)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Strength</span><span class="font-bold text-rose-400">★★☆☆☆ (2)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Dexterity</span><span class="font-bold text-amber-400">★★★★☆ (4)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Perception</span><span class="font-bold text-purple-400">★★★☆☆ (3)</span></div>
+            </div>
+          </div>
+          <button onclick="startGame('biped')" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-display font-extrabold text-sm tracking-wider shadow-lg">
+            EVOLVE BIPED
+          </button>
+        </div>
+
+        <!-- Limbless -->
+        <div class="bg-slate-900/90 border-2 border-slate-800 hover:border-emerald-500/70 rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all hover:shadow-xl">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-display font-bold text-lg text-emerald-400">LIMBLESS</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200 text-xs font-bold border border-emerald-400/50">
+                10 EVO PTS
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Primitive crawler. Weak and slow at birth, but overflowing with raw genetic potential for early mutations.</p>
+            <div class="w-full h-32 bg-slate-950 rounded-xl border border-slate-800 mb-3 flex items-center justify-center overflow-hidden">
+              <canvas id="preview-limbless" width="220" height="128"></canvas>
+            </div>
+            <div class="space-y-1.5 text-xs mb-4">
+              <div class="flex justify-between"><span class="text-slate-400">Speed</span><span class="font-bold text-cyan-400">★☆☆☆☆ (1)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Strength</span><span class="font-bold text-rose-400">★☆☆☆☆ (1)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Dexterity</span><span class="font-bold text-amber-400">★★☆☆☆ (2)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Perception</span><span class="font-bold text-purple-400">★★☆☆☆ (2)</span></div>
+            </div>
+          </div>
+          <button onclick="startGame('limbless')" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-display font-extrabold text-sm tracking-wider shadow-lg">
+            EVOLVE LIMBLESS
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. EVOLUTION LAB SCREEN (BETWEEN ROUNDS) -->
+    <section id="screen-lab" class="hidden w-full h-full overflow-y-auto p-3 sm:p-6">
+      <div class="max-w-6xl mx-auto h-full flex flex-col lg:flex-row gap-4 sm:gap-6 items-stretch">
+        
+        <!-- LEFT / CENTER: LIVE SPECIMEN PREVIEW -->
+        <div class="lg:w-5/12 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between glow-cyan">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-widest text-cyan-400">Genetic Chamber</span>
+              <span id="lab-class-badge" class="px-2.5 py-0.5 rounded-md bg-slate-800 text-xs font-display font-bold text-slate-300 uppercase">BIPED</span>
+            </div>
+            <div class="relative w-full h-52 sm:h-64 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center">
+              <!-- Grid background effect -->
+              <div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(#22d3ee 1px, transparent 1px); background-size: 16px 16px;"></div>
+              <canvas id="lab-creature-canvas" width="360" height="250" class="relative z-10 max-w-full max-h-full"></canvas>
+              <div id="lab-mutation-tags" class="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1.5 z-20">
+                <!-- Active mutation pills -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Current Stat Summary Bars -->
+          <div class="mt-4 space-y-2 bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Current Physiology</div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="text-cyan-300">Speed</span><span id="stat-val-speed" class="font-bold">3</span></div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="stat-bar-speed" class="h-full bg-cyan-400 transition-all" style="width: 30%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="text-rose-300">Strength</span><span id="stat-val-strength" class="font-bold">2</span></div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="stat-bar-strength" class="h-full bg-rose-400 transition-all" style="width: 20%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="text-amber-300">Dexterity</span><span id="stat-val-dexterity" class="font-bold">4</span></div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="stat-bar-dexterity" class="h-full bg-amber-400 transition-all" style="width: 40%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="text-purple-300">Perception</span><span id="stat-val-perception" class="font-bold">3</span></div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="stat-bar-perception" class="h-full bg-purple-400 transition-all" style="width: 30%"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Launch Random Challenge CTA -->
+          <div class="mt-4">
+            <button id="btn-next-challenge" onclick="launchRandomChallenge()" class="btn-3d w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 hover:brightness-110 text-slate-950 font-display font-black text-sm sm:text-base tracking-wider shadow-lg glow-emerald flex items-center justify-center gap-2">
+              <span>🎲 ENTER UNKNOWN TRIAL</span>
+            </button>
+            <p class="text-center text-[11px] text-slate-400 mt-1.5">
+              Next challenge is randomized: Sniper Range, Obstacle Race, Arena Duel, or Boulder Avalanche.
+            </p>
+          </div>
+        </div>
+
+        <!-- RIGHT: UPGRADES & MUTATIONS -->
+        <div class="lg:w-7/12 flex flex-col gap-4">
+          
+          <!-- Core Stats Upgrade Panel -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-display font-bold text-sm sm:text-base text-slate-100 tracking-wide">CORE ATTRIBUTES</h2>
+              <span class="text-xs text-slate-400">Improves base physical performance</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="core-upgrades-grid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Expensive Mutations Panel -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex-1">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-display font-bold text-sm sm:text-base text-amber-400 tracking-wide">APEX MUTATIONS</h2>
+              <span class="text-xs text-slate-400">Permanent active &amp; passive traits</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="mutations-grid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. MINIGAME ARENA SCREEN -->
+    <section id="screen-minigame" class="hidden relative w-full h-full flex flex-col items-center justify-center bg-slate-950">
+      <!-- Top Minigame Banner -->
+      <div class="absolute top-3 left-3 right-3 z-20 flex flex-col sm:flex-row items-center justify-between gap-2 pointer-events-none">
+        <div class="px-4 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-500/40 backdrop-blur-sm shadow-lg">
+          <span class="text-[10px] uppercase tracking-widest text-cyan-400 font-bold block">Incoming Trial</span>
+          <span id="mg-title" class="font-display font-extrabold text-sm sm:text-base text-white">EAGLE-EYE SNIPER RANGE</span>
+        </div>
+        <div id="mg-status-pill" class="px-4 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm font-semibold text-amber-300 shadow-lg">
+          Score: 0 / 200
+        </div>
+      </div>
+
+      <!-- Full-container Responsive Game Canvas -->
+      <div id="canvas-wrapper" class="w-full h-full flex items-center justify-center">
+        <canvas id="game-canvas" class="block w-full h-full"></canvas>
+      </div>
+
+      <!-- Bottom Control Hint / Mobile Action Button -->
+      <div class="absolute bottom-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
+        <div id="mg-controls-hint" class="px-3.5 py-2 rounded-xl bg-slate-900/85 border border-slate-700/80 text-xs text-slate-300 backdrop-blur-sm">
+          Press <span class="text-cyan-400 font-bold">SPACE</span> or <span class="text-cyan-400 font-bold">TAP SCREEN</span> to fire!
+        </div>
+        <button id="btn-mobile-action" class="pointer-events-auto sm:hidden px-6 py-3 rounded-2xl bg-cyan-500 active:bg-cyan-400 text-slate-950 font-display font-black text-sm shadow-lg">
+          ACTION
+        </button>
+      </div>
+    </section>
+
+    <!-- 4. CHALLENGE RESULT MODAL OVERLAY -->
+    <div id="modal-result" class="hidden fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="max-w-md w-full bg-slate-900 border-2 border-slate-700 rounded-2xl p-6 text-center shadow-2xl">
+        <div id="res-icon" class="text-5xl mb-2">🏆</div>
+        <h2 id="res-title" class="font-display font-black text-2xl sm:text-3xl text-emerald-400 mb-1">TRIAL CLEARED!</h2>
+        <p id="res-subtitle" class="text-sm text-slate-300 mb-4">Your adaptations carried you through.</p>
+        
+        <div class="bg-slate-950 rounded-xl p-3.5 border border-slate-800 mb-5 space-y-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-slate-400">Performance</span>
+            <span id="res-metric" class="font-bold text-cyan-300">240 pts</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Evo Points Earned</span>
+            <span id="res-evo" class="font-display font-bold text-emerald-400">+5 EVO</span>
+          </div>
+          <div id="res-life-row" class="hidden flex justify-between text-rose-400">
+            <span>Survival Penalty</span>
+            <span class="font-bold">-1 ❤️</span>
+          </div>
+        </div>
+
+        <button id="btn-result-continue" onclick="continueAfterResult()" class="btn-3d w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-display font-extrabold text-sm tracking-wider shadow-lg">
+          RETURN TO EVOLUTION LAB
+        </button>
+      </div>
+    </div>
+
+    <!-- 5. GAME OVER / VICTORY SCREEN -->
+    <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="max-w-lg w-full bg-slate-900 border-2 border-cyan-500/40 rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
+        <div id="go-icon" class="text-6xl mb-3">🧬</div>
+        <h2 id="go-title" class="font-display font-black text-3xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400 mb-2">
+          APEX PREDATOR!
+        </h2>
+        <p id="go-desc" class="text-slate-300 text-sm sm:text-base mb-5">
+          You survived all 7 evolutionary trials and dominated the ecosystem.
+        </p>
+
+        <div class="w-48 h-32 mx-auto bg-slate-950 rounded-xl border border-slate-800 mb-5 flex items-center justify-center">
+          <canvas id="go-creature-canvas" width="192" height="128"></canvas>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800 mb-6 text-xs sm:text-sm">
+          <div class="text-left">
+            <span class="text-slate-400 block">Rounds Survived</span>
+            <span id="go-rounds" class="font-display font-bold text-cyan-400 text-base">7 / 7</span>
+          </div>
+          <div class="text-left">
+            <span class="text-slate-400 block">Mutations Unlocked</span>
+            <span id="go-mutations" class="font-display font-bold text-amber-400 text-base">3</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button onclick="resetToTitle()" class="btn-3d flex-1 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-display font-extrabold text-sm tracking-wider shadow-lg">
+            NEW ORGANISM
+          </button>
+          <button id="btn-endless" onclick="enterEndlessMode()" class="hidden btn-3d flex-1 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-display font-extrabold text-sm tracking-wider">
+            ENDLESS MODE
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+<script>
+/**
+ * ============================================================================
+ * APEX EVOLVE — CORE ENGINE & PROCEDURAL GAMEPLAY
+ * ============================================================================
+ */
+
+// --- WEB AUDIO SYNTHESIZER (No external audio files required) ---
+const SoundFX = {
+  ctx: null,
+  muted: false,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  },
+  play(type) {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    switch (type) {
+      case 'upgrade':
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.15);
+        break;
+      case 'mutate':
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.28);
+        break;
+      case 'shoot':
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.12);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+        break;
+      case 'hit':
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+        osc.start(now);
+        osc.stop(now + 0.14);
+        break;
+      case 'fire':
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.linearRampToValueAtTime(75, now + 0.25);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.25);
+        break;
+      case 'dodge':
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.1);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        osc.start(now);
+        osc.stop(now + 0.1);
+        break;
+      case 'win':
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554, now + 0.1);
+        osc.frequency.setValueAtTime(659, now + 0.2);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+        break;
+      case 'lose':
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.35);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.38);
+        break;
+    }
+  }
+};
+
+document.getElementById('btn-mute').addEventListener('click', () => {
+  SoundFX.muted = !SoundFX.muted;
+  document.getElementById('btn-mute').textContent = SoundFX.muted ? '🔇' : '🔊';
+});
+
+// --- GLOBAL GAME STATE ---
+const MAX_STANDARD_ROUNDS = 7;
+
+const BASE_CLASSES = {
+  quadruped: {
+    id: 'quadruped',
+    name: 'Quadruped',
+    color: '#f59e0b',
+    accent: '#fbbf24',
+    evo: 4,
+    stats: { speed: 4, strength: 4, dexterity: 2, perception: 2 }
+  },
+  biped: {
+    id: 'biped',
+    name: 'Biped',
+    color: '#06b6d4',
+    accent: '#38bdf8',
+    evo: 6,
+    stats: { speed: 3, strength: 2, dexterity: 4, perception: 3 }
+  },
+  limbless: {
+    id: 'limbless',
+    name: 'Limbless',
+    color: '#10b981',
+    accent: '#34d399',
+    evo: 10,
+    stats: { speed: 1, strength: 1, dexterity: 2, perception: 2 }
+  }
+};
+
+const MUTATIONS_CATALOG = [
+  {
+    id: 'fireBreath',
+    name: 'Fire Breath',
+    cost: 5,
+    icon: '🔥',
+    color: 'text-orange-400 border-orange-500/40 bg-orange-950/30',
+    desc: 'Auto-blasts flame cones in duels & incinerates wooden walls in races.'
+  },
+  {
+    id: 'wings',
+    name: 'Membrane Wings',
+    cost: 6,
+    icon: '🪽',
+    color: 'text-sky-400 border-sky-500/40 bg-sky-950/30',
+    desc: '+30% Dodge Evasion in combat & glides right over steep climbing walls.'
+  },
+  {
+    id: 'carapace',
+    name: 'Thick Carapace',
+    cost: 5,
+    icon: '🛡️',
+    color: 'text-amber-300 border-amber-500/40 bg-amber-950/30',
+    desc: '45% Damage Reduction in duels & blocks 1 fatal impact in Avalanche.'
+  },
+  {
+    id: 'venomSpit',
+    name: 'Venom Spit',
+    cost: 4,
+    icon: '🧪',
+    color: 'text-lime-400 border-lime-500/40 bg-lime-950/30',
+    desc: 'Auto-fires poison bolts in duels & grants +25% bonus target points.'
+  }
+];
+
+let gameState = {
+  round: 1,
+  maxRounds: MAX_STANDARD_ROUNDS,
+  endless: false,
+  hearts: 3,
+  evoPoints: 0,
+  baseClass: 'biped',
+  stats: { speed: 3, strength: 2, dexterity: 4, perception: 3 },
+  statCosts: { speed: 2, strength: 2, dexterity: 2, perception: 2 },
+  mutations: {
+    fireBreath: false,
+    wings: false,
+    carapace: false,
+    venomSpit: false
+  },
+  lastMinigame: null
+};
+
+// --- PROCEDURAL CREATURE RENDERER ---
+function drawCreature(ctx, x, y, scale, config, time = 0, facing = 1, stateAnim = {}) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale * facing, scale);
+
+  const baseInfo = BASE_CLASSES[config.baseClass] || BASE_CLASSES.biped;
+  const stats = config.stats;
+  const muts = config.mutations || {};
+  const primary = baseInfo.color;
+  const accent = baseInfo.accent;
+
+  const bob = Math.sin(time * 6) * 2.5;
+  const stride = Math.sin(time * (6 + stats.speed * 1.4));
+
+  // 1. WINGS (Back layer)
+  if (muts.wings) {
+    const flap = Math.sin(time * 10) * 14;
+    ctx.save();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -8 + bob);
+    ctx.quadraticCurveTo(-36, -42 + flap, -48, -12 + flap * 0.6);
+    ctx.quadraticCurveTo(-24, -4 + flap * 0.3, -4, 2 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2. TAIL (Dexterity enhances tail length & agility)
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 4 + Math.min(4, stats.strength * 0.4);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  const tailLen = 22 + stats.dexterity * 3.5;
+  const tailWag = Math.cos(time * 7) * (6 + stats.dexterity);
+  if (config.baseClass === 'quadruped') {
+    ctx.moveTo(-24, 2 + bob);
+    ctx.quadraticCurveTo(-24 - tailLen * 0.5, -10 + tailWag, -24 - tailLen, -4 - tailWag);
+  } else if (config.baseClass === 'biped') {
+    ctx.moveTo(-10, 14 + bob);
+    ctx.quadraticCurveTo(-14 - tailLen * 0.5, 18 + tailWag, -16 - tailLen, 6 - tailWag);
+  } else {
+    // Limbless slithering tail
+    ctx.moveTo(-16, 14);
+    ctx.quadraticCurveTo(-28, 14 + tailWag * 0.7, -38 - stats.dexterity * 2, 12 - tailWag * 0.5);
+  }
+  ctx.stroke();
+
+  // Venom Spit tail stinger
+  if (muts.venomSpit) {
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath();
+    ctx.arc(-22 - tailLen * 0.7, -4 - tailWag * 0.5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3. LEGS / LOCOMOTION
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 4.5 + stats.strength * 0.35;
+  if (config.baseClass === 'quadruped') {
+    // 4 legs
+    const legOffsets = [-16, -8, 10, 18];
+    legOffsets.forEach((lx, idx) => {
+      const swing = (idx % 2 === 0 ? stride : -stride) * 7;
+      ctx.beginPath();
+      ctx.moveTo(lx, 8 + bob);
+      ctx.lineTo(lx + swing, 26);
+      ctx.stroke();
+    });
+  } else if (config.baseClass === 'biped') {
+    // 2 legs
+    [-5, 6].forEach((lx, idx) => {
+      const swing = (idx === 0 ? stride : -stride) * 8;
+      ctx.beginPath();
+      ctx.moveTo(lx, 14 + bob);
+      ctx.lineTo(lx + swing, 30);
+      ctx.stroke();
+    });
+  }
+
+  // 4. TORSO / BODY (Strength increases bulk)
+  const bulk = 1 + (stats.strength - 2) * 0.05;
+  ctx.fillStyle = primary;
+  ctx.beginPath();
+  if (config.baseClass === 'quadruped') {
+    ctx.ellipse(0, 2 + bob, 26 * bulk, 13 * bulk, 0, 0, Math.PI * 2);
+  } else if (config.baseClass === 'biped') {
+    ctx.ellipse(0, 2 + bob, 14 * bulk, 18 * bulk, 0.1, 0, Math.PI * 2);
+  } else {
+    // Limbless sinusoidal slug/serpent body
+    ctx.moveTo(-22, 14);
+    ctx.quadraticCurveTo(-5, 2 + bob, 14, 8 + bob);
+    ctx.quadraticCurveTo(24, 12 + bob, 20, 18);
+    ctx.quadraticCurveTo(0, 20, -22, 14);
+  }
+  ctx.fill();
+
+  // Speed Aero Fins (Speed >= 5)
+  if (stats.speed >= 5) {
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.moveTo(-4, -10 + bob);
+    ctx.lineTo(-18, -22 + bob);
+    ctx.lineTo(-12, -6 + bob);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 5. THICK CARAPACE (Armored dorsal plates)
+  if (muts.carapace) {
+    ctx.fillStyle = '#92400e';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (config.baseClass === 'quadruped') {
+      ctx.arc(0, 0 + bob, 22 * bulk, Math.PI, 0);
+    } else if (config.baseClass === 'biped') {
+      ctx.arc(-3, 0 + bob, 17 * bulk, Math.PI * 0.65, Math.PI * 1.45);
+    } else {
+      ctx.arc(0, 10 + bob, 16 * bulk, Math.PI, 0);
+    }
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 6. ARMS / CLAWS (Strength & Dexterity)
+  if (config.baseClass === 'biped' || stats.strength >= 5) {
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 3;
+    const armY = config.baseClass === 'biped' ? -2 + bob : 6 + bob;
+    const armX = config.baseClass === 'biped' ? 10 : 18;
+    ctx.beginPath();
+    ctx.moveTo(armX, armY);
+    ctx.lineTo(armX + 11, armY + 5 + Math.sin(time * 8) * 2);
+    ctx.stroke();
+    // Claws if high strength
+    if (stats.strength >= 4) {
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath();
+      ctx.arc(armX + 13, armY + 5, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 7. HEAD & SENSORY ORGANS
+  const headX = config.baseClass === 'quadruped' ? 24 : config.baseClass === 'biped' ? 6 : 16;
+  const headY = config.baseClass === 'quadruped' ? -6 + bob : config.baseClass === 'biped' ? -18 + bob : 4 + bob;
+
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(headX, headY, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fire Breath glowing maw
+  if (muts.fireBreath) {
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(headX + 7, headY + 3, 4.5 + Math.sin(time * 15) * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Venom fangs
+  if (muts.venomSpit) {
+    ctx.fillStyle = '#bef264';
+    ctx.beginPath();
+    ctx.moveTo(headX + 6, headY + 5);
+    ctx.lineTo(headX + 8, headY + 11);
+    ctx.lineTo(headX + 10, headY + 5);
+    ctx.fill();
+  }
+
+  // Eyes (Perception scales eye size & adds glowing eagle crest / extra eyes)
+  const eyeRadius = 2.6 + Math.min(2.5, (stats.perception - 2) * 0.45);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(headX + 4, headY - 2, eyeRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = stats.perception >= 5 ? '#c084fc' : '#0f172a';
+  ctx.beginPath();
+  ctx.arc(headX + 5, headY - 2, eyeRadius * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (stats.perception >= 5) {
+    // Extra sensory eye + crest
+    ctx.fillStyle = '#e879f9';
+    ctx.beginPath();
+    ctx.arc(headX - 1, headY - 6, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// --- RENDER STATIC/ANIMATED CLASS PREVIEWS ON TITLE SCREEN ---
+let titleAnimId = null;
+function renderTitlePreviews(ts) {
+  const t = ts * 0.001;
+  ['quadruped', 'biped', 'limbless'].forEach((cls) => {
+    const canvasId = cls === 'quadruped' ? 'preview-quad' : cls === 'biped' ? 'preview-biped' : 'preview-limbless';
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle floor line
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(20, 102);
+    ctx.lineTo(200, 102);
+    ctx.stroke();
+
+    drawCreature(ctx, 110, 68, 1.35, {
+      baseClass: cls,
+      stats: BASE_CLASSES[cls].stats,
+      mutations: {}
+    }, t, 1);
+  });
+  titleAnimId = requestAnimationFrame(renderTitlePreviews);
+}
+titleAnimId = requestAnimationFrame(renderTitlePreviews);
+
+// --- SCREEN NAVIGATION & HUD UPDATES ---
+function showScreen(screenId) {
+  ['screen-select', 'screen-lab', 'screen-minigame'].forEach(id => {
+    document.getElementById(id).classList.add('hidden');
+  });
+  document.getElementById(screenId).classList.remove('hidden');
+
+  if (screenId === 'screen-select') {
+    document.getElementById('top-hud').classList.add('hidden');
+  } else {
+    document.getElementById('top-hud').classList.remove('hidden');
+  }
+}
+
+function updateTopHUD() {
+  document.getElementById('hud-round').textContent = gameState.round;
+  document.getElementById('hud-max-round').textContent = gameState.endless ? ' (ENDLESS)' : ` / ${gameState.maxRounds}`;
+  document.getElementById('hud-evo').textContent = gameState.evoPoints;
+
+  const heartsEl = document.getElementById('hud-hearts');
+  let html = '';
+  for (let i = 0; i < 3; i++) {
+    html += i < gameState.hearts ? '<span>❤️</span>' : '<span class="opacity-25">🖤</span>';
+  }
+  heartsEl.innerHTML = html;
+}
+
+// --- START & EVOLUTION LAB LOGIC ---
+function startGame(chosenClass) {
+  SoundFX.play('upgrade');
+  const template = BASE_CLASSES[chosenClass];
+  gameState = {
+    round: 1,
+    maxRounds: MAX_STANDARD_ROUNDS,
+    endless: false,
+    hearts: 3,
+    evoPoints: template.evo,
+    baseClass: chosenClass,
+    stats: { ...template.stats },
+    statCosts: { speed: 2, strength: 2, dexterity: 2, perception: 2 },
+    mutations: {
+      fireBreath: false,
+      wings: false,
+      carapace: false,
+      venomSpit: false
+    },
+    lastMinigame: null
+  };
+
+  if (titleAnimId) {
+    cancelAnimationFrame(titleAnimId);
+    titleAnimId = null;
+  }
+  openEvolutionLab();
+}
+
+let labAnimId = null;
+function openEvolutionLab() {
+  showScreen('screen-lab');
+  updateTopHUD();
+  renderLabUI();
+
+  if (labAnimId) cancelAnimationFrame(labAnimId);
+  const labCanvas = document.getElementById('lab-creature-canvas');
+  const ctx = labCanvas.getContext('2d');
+
+  function animateLab(ts) {
+    if (document.getElementById('screen-lab').classList.contains('hidden')) return;
+    const t = ts * 0.001;
+    ctx.clearRect(0, 0, labCanvas.width, labCanvas.height);
+
+    // Pedestal glow
+    const grad = ctx.createRadialGradient(180, 175, 10, 180, 175, 110);
+    grad.addColorStop(0, 'rgba(34, 211, 238, 0.22)');
+    grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(180, 175, 110, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawCreature(ctx, 180, 125, 2.05, gameState, t, 1);
+    labAnimId = requestAnimationFrame(animateLab);
+  }
+  labAnimId = requestAnimationFrame(animateLab);
+}
+
+function renderLabUI() {
+  updateTopHUD();
+  document.getElementById('lab-class-badge').textContent = gameState.baseClass.toUpperCase();
+
+  // Stat bars
+  ['speed', 'strength', 'dexterity', 'perception'].forEach(stat => {
+    const val = gameState.stats[stat];
+    document.getElementById(`stat-val-${stat}`).textContent = val;
+    document.getElementById(`stat-bar-${stat}`).style.width = `${Math.min(100, val * 10)}%`;
+  });
+
+  // Active mutation tags
+  const tagsEl = document.getElementById('lab-mutation-tags');
+  tagsEl.innerHTML = '';
+  MUTATIONS_CATALOG.forEach(m => {
+    if (gameState.mutations[m.id]) {
+      tagsEl.innerHTML += `<span class="px-2 py-0.5 rounded bg-slate-900/90 border border-emerald-500/40 text-[11px] font-bold text-emerald-300">${m.icon} ${m.name}</span>`;
+    }
+  });
+
+  // Core stat upgrade buttons
+  const statMeta = [
+    { key: 'speed', label: 'Speed', color: 'text-cyan-400', desc: 'Sprint pace, arena move speed & dodge.' },
+    { key: 'strength', label: 'Strength', color: 'text-rose-400', desc: 'Melee attack damage & obstacle smashing.' },
+    { key: 'dexterity', label: 'Dexterity', color: 'text-amber-400', desc: 'Fast wall climbing & steadier aim reticle.' },
+    { key: 'perception', label: 'Perception', color: 'text-purple-400', desc: 'Sniper zoom/clarity & early hazard warnings.' }
+  ];
+
+  const coreGrid = document.getElementById('core-upgrades-grid');
+  coreGrid.innerHTML = '';
+  statMeta.forEach(s => {
+    const curVal = gameState.stats[s.key];
+    const cost = gameState.statCosts[s.key];
+    const maxed = curVal >= 10;
+    const canAfford = gameState.evoPoints >= cost && !maxed;
+
+    coreGrid.innerHTML += `
+      <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display font-bold text-sm ${s.color}">${s.label}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">Lv ${curVal}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">${s.desc}</p>
+        </div>
+        <button onclick="buyStat('${s.key}')" ${canAfford ? '' : 'disabled'}
+          class="btn-3d shrink-0 px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-extrabold text-xs">
+          ${maxed ? 'MAX' : `+1 (${cost} EVO)`}
+        </button>
+      </div>
+    `;
+  });
+
+  // Mutations grid
+  const mutGrid = document.getElementById('mutations-grid');
+  mutGrid.innerHTML = '';
+  MUTATIONS_CATALOG.forEach(m => {
+    const owned = gameState.mutations[m.id];
+    const canAfford = gameState.evoPoints >= m.cost && !owned;
+
+    mutGrid.innerHTML += `
+      <div class="p-3 rounded-xl border ${owned ? 'border-emerald-500/60 bg-emerald-950/20' : 'border-slate-800 bg-slate-950/80'} flex flex-col justify-between gap-2">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="font-display font-bold text-sm text-slate-100">${m.icon} ${m.name}</span>
+            <span class="text-xs font-bold ${owned ? 'text-emerald-400' : 'text-amber-400'}">
+              ${owned ? 'ACTIVE' : `${m.cost} EVO`}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">${m.desc}</p>
+        </div>
+        <button onclick="buyMutation('${m.id}')" ${canAfford ? '' : 'disabled'}
+          class="btn-3d w-full py-1.5 rounded-lg ${owned ? 'bg-emerald-900/50 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} font-display font-extrabold text-xs">
+          ${owned ? 'MUTATION INTEGRATED' : `SPLICE (${m.cost} EVO)`}
+        </button>
+      </div>
+    `;
+  });
+}
+
+function buyStat(statKey) {
+  const cost = gameState.statCosts[statKey];
+  if (gameState.evoPoints >= cost && gameState.stats[statKey] < 10) {
+    gameState.evoPoints -= cost;
+    gameState.stats[statKey] += 1;
+    gameState.statCosts[statKey] += 1;
+    SoundFX.play('upgrade');
+    renderLabUI();
+  }
+}
+
+function buyMutation(mutId) {
+  const mut = MUTATIONS_CATALOG.find(m => m.id === mutId);
+  if (mut && !gameState.mutations[mutId] && gameState.evoPoints >= mut.cost) {
+    gameState.evoPoints -= mut.cost;
+    gameState.mutations[mutId] = true;
+    SoundFX.play('mutate');
+    renderLabUI();
+  }
+}
+
+// ============================================================================
+// MINIGAME SYSTEM (4 STAT-WARPED RANDOMIZED CHALLENGES)
+// ============================================================================
+let activeChallenge = null;
+let challengeLoopId = null;
+const keysPressed = {};
+
+window.addEventListener('keydown', (e) => {
+  keysPressed[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    if (!document.getElementById('screen-minigame').classList.contains('hidden')) {
+      e.preventDefault();
+    }
+  }
+  if (e.code === 'Space' && activeChallenge && activeChallenge.onAction) {
+    activeChallenge.onAction();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keysPressed[e.code] = false;
+});
+
+function resizeGameCanvas() {
+  const canvas = document.getElementById('game-canvas');
+  const wrapper = document.getElementById('canvas-wrapper');
+  if (!canvas || !wrapper) return;
+  canvas.width = wrapper.clientWidth || window.innerWidth;
+  canvas.height = wrapper.clientHeight || (window.innerHeight - 60);
+}
+window.addEventListener('resize', resizeGameCanvas);
+
+function launchRandomChallenge() {
+  SoundFX.play('shoot');
+  const pool = ['sniper', 'race', 'duel', 'avalanche'];
+  // Avoid repeating the exact same minigame twice in a row
+  const filtered = pool.filter(id => id !== gameState.lastMinigame);
+  const chosen = filtered[Math.floor(Math.random() * filtered.length)];
+  gameState.lastMinigame = chosen;
+
+  showScreen('screen-minigame');
+  resizeGameCanvas();
+
+  const canvas = document.getElementById('game-canvas');
+  const mobileBtn = document.getElementById('btn-mobile-action');
+
+  // Wire canvas click/tap & mobile button
+  canvas.onpointerdown = (e) => {
+    if (activeChallenge && activeChallenge.onPointer) {
+      const rect = canvas.getBoundingClientRect();
+      activeChallenge.onPointer(e.clientX - rect.left, e.clientY - rect.top);
+    }
+    if (activeChallenge && activeChallenge.onAction) {
+      activeChallenge.onAction();
+    }
+  };
+  mobileBtn.onclick = () => {
+    if (activeChallenge && activeChallenge.onAction) activeChallenge.onAction();
+  };
+
+  if (chosen === 'sniper') startSniperChallenge(canvas);
+  else if (chosen === 'race') startRaceChallenge(canvas);
+  else if (chosen === 'duel') startDuelChallenge(canvas);
+  else if (chosen === 'avalanche') startAvalancheChallenge(canvas);
+}
+
+// ----------------------------------------------------------------------------
+// MINIGAME 1: EAGLE-EYE TARGET RANGE (Perception & Dexterity)
+// ----------------------------------------------------------------------------
+function startSniperChallenge(canvas) {
+  const ctx = canvas.getContext('2d');
+  const perc = gameState.stats.perception;
+  const dex = gameState.stats.dexterity;
+
+  document.getElementById('mg-title').textContent = '🎯 EAGLE-EYE TARGET RANGE';
+  document.getElementById('mg-controls-hint').innerHTML =
+    `Perception Lv.${perc} Zoom | Press <span class="text-cyan-400 font-bold">SPACE</span> or <span class="text-cyan-400 font-bold">TAP</span> when crosshair hits the bullseye!`;
+
+  // Perception warps target size, clarity, and sway speed
+  const targetRadius = 28 + perc * 8.5; // Low perc = 36.5px target; Perc 7-8 = 87-96px target
+  const blurAmount = Math.max(0, 6.5 - perc * 1.1); // Clear crisp vision at Perc 6+
+  const swaySpeed = Math.max(0.85, 3.8 - perc * 0.34 - dex * 0.14); // Much calmer at Perc 7-8
+  const targetGoal = 160 + gameState.round * 12;
+
+  let shotsLeft = 3;
+  let score = 0;
+  let t = 0;
+  let flashFeedback = null;
+  let finished = false;
+
+  const targetPos = { x: canvas.width * 0.5, y: canvas.height * 0.52 };
+  const reticlePos = { x: targetPos.x, y: targetPos.y };
+
+  function relocateTarget() {
+    const padX = Math.max(120, targetRadius + 80);
+    const padY = Math.max(110, targetRadius + 75);
+    targetPos.x = padX + Math.random() * Math.max(40, canvas.width - padX * 2);
+    targetPos.y = padY + Math.random() * Math.max(40, canvas.height - padY * 2 - 40);
+  }
+  relocateTarget();
+
+  function fireShot() {
+    if (finished || shotsLeft <= 0) return;
+    shotsLeft--;
+    SoundFX.play('shoot');
+
+    const dist = Math.hypot(reticlePos.x - targetPos.x, reticlePos.y - targetPos.y);
+    let pts = 0;
+    let label = 'MISS!';
+    let color = '#f43f5e';
+
+    if (dist <= targetRadius * 0.24) {
+      pts = 110;
+      label = 'BULLSEYE! +110';
+      color = '#facc15';
+      SoundFX.play('win');
+    } else if (dist <= targetRadius * 0.52) {
+      pts = 75;
+      label = 'INNER RING +75';
+      color = '#34d399';
+      SoundFX.play('hit');
+    } else if (dist <= targetRadius * 1.05) {
+      pts = 45;
+      label = 'HIT +45';
+      color = '#38bdf8';
+      SoundFX.play('hit');
+    } else {
+      SoundFX.play('lose');
+    }
+
+    if (pts > 0 && gameState.mutations.venomSpit) {
+      pts = Math.round(pts * 1.25);
+    }
+
+    score += pts;
+    flashFeedback = { x: reticlePos.x, y: reticlePos.y, label, color, life: 1.0 };
+
+    if (shotsLeft > 0) {
+      relocateTarget();
+    } else {
+      finished = true;
+      setTimeout(() => {
+        const won = score >= targetGoal;
+        completeChallenge(won, `${score} / ${targetGoal} pts`, won ? 4 + Math.floor(score / 90) : 2);
+      }, 750);
+    }
+  }
+
+  activeChallenge = {
+    onAction: fireShot
+  };
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    if (document.getElementById('screen-minigame').classList.contains('hidden')) return;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    t += dt;
+
+    // Crosshair sway shrinks & slows down smoothly as Perception & Dexterity increase
+    const swayAmpX = Math.max(18, 195 - perc * 20 - dex * 3);
+    const swayAmpY = Math.max(14, 145 - perc * 15 - dex * 2);
+    reticlePos.x = targetPos.x + Math.sin(t * swaySpeed) * swayAmpX + Math.cos(t * swaySpeed * 0.55) * (swayAmpX * 0.28);
+    reticlePos.y = targetPos.y + Math.cos(t * swaySpeed * 0.85) * swayAmpY;
+
+    document.getElementById('mg-status-pill').textContent =
+      `Score: ${score} / ${targetGoal}  •  Shots Left: ${shotsLeft}`;
+
+    // Background
+    ctx.fillStyle = '#060a14';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle sniper scope grid
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < canvas.width; gx += 50) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, canvas.height);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy < canvas.height; gy += 50) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(canvas.width, gy);
+      ctx.stroke();
+    }
+
+    // Draw Target (blurred at low Perception, crisp and zoomed at high Perception)
+    ctx.save();
+    if (blurAmount > 0.2) {
+      ctx.filter = `blur(${blurAmount.toFixed(1)}px)`;
+    }
+    const rings = [
+      { r: targetRadius, color: '#e11d48' },
+      { r: targetRadius * 0.72, color: '#f8fafc' },
+      { r: targetRadius * 0.52, color: '#10b981' },
+      { r: targetRadius * 0.24, color: '#facc15' }
+    ];
+    rings.forEach(ring => {
+      ctx.fillStyle = ring.color;
+      ctx.beginPath();
+      ctx.arc(targetPos.x, targetPos.y, ring.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+
+    // Draw Crosshair Reticle
+    ctx.save();
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(reticlePos.x, reticlePos.y, 24, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(reticlePos.x - 34, reticlePos.y);
+    ctx.lineTo(reticlePos.x + 34, reticlePos.y);
+    ctx.moveTo(reticlePos.x, reticlePos.y - 34);
+    ctx.lineTo(reticlePos.x, reticlePos.y + 34);
+    ctx.stroke();
+
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(reticlePos.x, reticlePos.y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Floating hit feedback
+    if (flashFeedback && flashFeedback.life > 0) {
+      flashFeedback.life -= dt * 1.4;
+      flashFeedback.y -= dt * 36;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, flashFeedback.life);
+      ctx.font = '800 18px Orbitron, sans-serif';
+      ctx.fillStyle = flashFeedback.color;
+      ctx.textAlign = 'center';
+      ctx.fillText(flashFeedback.label, flashFeedback.x, flashFeedback.y);
+      ctx.restore();
+    }
+
+    challengeLoopId = requestAnimationFrame(loop);
+  }
+  challengeLoopId = requestAnimationFrame(loop);
+}
+
+// ----------------------------------------------------------------------------
+// MINIGAME 2: OBSTACLE GAUNTLET RACE (Speed, Dexterity, Wings, Fire Breath)
+// ----------------------------------------------------------------------------
+function startRaceChallenge(canvas) {
+  const ctx = canvas.getContext('2d');
+  const spd = gameState.stats.speed;
+  const dex = gameState.stats.dexterity;
+
+  document.getElementById('mg-title').textContent = '🏁 OBSTACLE GAUNTLET RACE';
+  document.getElementById('mg-controls-hint').innerHTML =
+    `Tap <span class="text-cyan-400 font-bold">SPACE</span> or <span class="text-cyan-400 font-bold">SCREEN</span> rapidly to sprint! (Dexterity climbs walls; Wings glide over)`;
+
+  const courseLength = 2600 + gameState.round * 250;
+  let playerDist = 0;
+  let rivalDist = 0;
+  let boostEnergy = 0;
+  let t = 0;
+  let finished = false;
+  let statusBanner = '';
+
+  // Generate 4 terrain obstacles along the track
+  const obstacles = [
+    { pos: courseLength * 0.22, type: 'wall', cleared: false },
+    { pos: courseLength * 0.46, type: 'barricade', cleared: false },
+    { pos: courseLength * 0.70, type: 'wall', cleared: false },
+    { pos: courseLength * 0.88, type: 'barricade', cleared: false }
+  ];
+
+  const rivalConfig = {
+    baseClass: gameState.round % 2 === 0 ? 'quadruped' : 'biped',
+    stats: {
+      speed: Math.min(9, 2 + Math.floor(gameState.round * 0.85)),
+      strength: 3,
+      dexterity: Math.min(8, 2 + Math.floor(gameState.round * 0.6)),
+      perception: 3
+    },
+    mutations: {}
+  };
+
+  activeChallenge = {
+    onAction: () => {
+      if (finished) return;
+      boostEnergy = Math.min(130, boostEnergy + 34 + spd * 3);
+      SoundFX.play('dodge');
+    }
+  };
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    if (document.getElementById('screen-minigame').classList.contains('hidden')) return;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    t += dt;
+
+    boostEnergy = Math.max(0, boostEnergy - 75 * dt);
+
+    // Check active obstacle slowdown for Player
+    let playerMult = 1.0;
+    statusBanner = '';
+    for (const obs of obstacles) {
+      if (!obs.cleared && Math.abs(playerDist - obs.pos) < 42) {
+        if (obs.type === 'wall') {
+          if (gameState.mutations.wings) {
+            obs.cleared = true;
+            statusBanner = '🪽 WINGS GLIDED OVER WALL!';
+            SoundFX.play('dodge');
+          } else {
+            // High Dexterity climbs steep walls much faster
+            playerMult = Math.min(0.95, 0.22 + dex * 0.08);
+            statusBanner = `🧗 CLIMBING WALL (Dexterity Lv.${dex})`;
+          }
+        } else if (obs.type === 'barricade') {
+          if (gameState.mutations.fireBreath) {
+            obs.cleared = true;
+            statusBanner = '🔥 INCINERATED BARRICADE!';
+            SoundFX.play('fire');
+          } else {
+            playerMult = Math.min(0.95, 0.25 + gameState.stats.strength * 0.08);
+            statusBanner = `💥 SMASHING BARRICADE (Strength Lv.${gameState.stats.strength})`;
+          }
+        }
+      }
+    }
+
+    // Check obstacle slowdown for Rival
+    let rivalMult = 1.0;
+    for (const obs of obstacles) {
+      if (Math.abs(rivalDist - obs.pos) < 42) {
+        rivalMult = 0.45;
+      }
+    }
+
+    const playerSpeed = (165 + spd * 26 + boostEnergy) * playerMult;
+    const rivalSpeed = (195 + rivalConfig.stats.speed * 24) * rivalMult;
+
+    if (!finished) {
+      playerDist += playerSpeed * dt;
+      rivalDist += rivalSpeed * dt;
+    }
+
+    const pct = Math.min(100, Math.floor((playerDist / courseLength) * 100));
+    document.getElementById('mg-status-pill').textContent =
+      `Progress: ${pct}% ${statusBanner ? '• ' + statusBanner : ''}`;
+
+    if (!finished && (playerDist >= courseLength || rivalDist >= courseLength)) {
+      finished = true;
+      const won = playerDist >= rivalDist;
+      SoundFX.play(won ? 'win' : 'lose');
+      setTimeout(() => {
+        completeChallenge(
+          won,
+          won ? '1st Place Finish!' : 'Outpaced by Rival',
+          won ? 5 : 2
+        );
+      }, 650);
+    }
+
+    // Draw Race Scene
+    ctx.fillStyle = '#060b16';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const lane1Y = canvas.height * 0.44;
+    const lane2Y = canvas.height * 0.68;
+    const camX = playerDist - canvas.width * 0.28;
+
+    // Track lanes
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, lane1Y + 26, canvas.width, 14);
+    ctx.fillRect(0, lane2Y + 26, canvas.width, 14);
+
+    // Distance markers
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+    ctx.lineWidth = 2;
+    const firstMarker = Math.floor(camX / 200) * 200;
+    for (let mx = firstMarker; mx < camX + canvas.width + 200; mx += 200) {
+      const sx = mx - camX;
+      ctx.beginPath();
+      ctx.moveTo(sx, lane1Y - 40);
+      ctx.lineTo(sx, lane2Y + 40);
+      ctx.stroke();
+    }
+
+    // Finish Line
+    const finishScreenX = courseLength - camX;
+    if (finishScreenX < canvas.width + 100) {
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(finishScreenX, lane1Y - 50, 10, (lane2Y - lane1Y) + 90);
+      ctx.font = '800 14px Orbitron, sans-serif';
+      ctx.fillText('FINISH', finishScreenX - 24, lane1Y - 58);
+    }
+
+    // Draw Obstacles
+    obstacles.forEach(obs => {
+      if (obs.cleared) return;
+      const ox = obs.pos - camX;
+      if (ox < -60 || ox > canvas.width + 60) return;
+
+      if (obs.type === 'wall') {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(ox - 12, lane1Y - 48, 24, 74);
+        ctx.fillRect(ox - 12, lane2Y - 48, 24, 74);
+      } else {
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(ox - 14, lane1Y - 32, 28, 58);
+        ctx.fillRect(ox - 14, lane2Y - 32, 28, 58);
+      }
+    });
+
+    // Draw Rival & Player
+    drawCreature(ctx, rivalDist - camX, lane2Y, 1.15, rivalConfig, t, 1);
+    drawCreature(ctx, playerDist - camX, lane1Y, 1.2, gameState, t, 1);
+
+    // Labels
+    ctx.font = '700 12px Inter, sans-serif';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('YOU', playerDist - camX - 14, lane1Y - 42);
+    ctx.fillStyle = '#fb7185';
+    ctx.fillText('RIVAL', rivalDist - camX - 18, lane2Y - 42);
+
+    challengeLoopId = requestAnimationFrame(loop);
+  }
+  challengeLoopId = requestAnimationFrame(loop);
+}
+
+// ----------------------------------------------------------------------------
+// MINIGAME 3: HYBRID ARENA DUEL (Top-Down 2D Movement, Auto-Mutations & Evasion)
+// ----------------------------------------------------------------------------
+function startDuelChallenge(canvas) {
+  const ctx = canvas.getContext('2d');
+  const spd = gameState.stats.speed;
+  const str = gameState.stats.strength;
+
+  document.getElementById('mg-title').textContent = '⚔️ HYBRID ARENA DUEL';
+  document.getElementById('mg-controls-hint').innerHTML =
+    `Move in 2D with <span class="text-cyan-400 font-bold">WASD / ARROWS / TAP</span> • Claw with <span class="text-cyan-400 font-bold">SPACE</span> (Mutations auto-fire!)`;
+
+  const playerMaxHp = 90 + str * 14 + (gameState.mutations.carapace ? 35 : 0);
+  const enemyMaxHp = 85 + gameState.round * 24;
+
+  const arenaBounds = () => ({
+    minX: 60,
+    maxX: Math.max(140, canvas.width - 60),
+    minY: 95,
+    maxY: Math.max(180, canvas.height - 85)
+  });
+
+  const player = {
+    x: canvas.width * 0.28,
+    y: canvas.height * 0.52,
+    hp: playerMaxHp,
+    maxHp: playerMaxHp,
+    facing: 1,
+    aimAngle: 0,
+    attackCd: 0,
+    fireCd: 2.2,
+    venomCd: 1.8,
+    slashAnim: 0
+  };
+
+  const enemy = {
+    x: canvas.width * 0.72,
+    y: canvas.height * 0.52,
+    hp: enemyMaxHp,
+    maxHp: enemyMaxHp,
+    facing: -1,
+    aimAngle: Math.PI,
+    attackCd: 1.0,
+    slashAnim: 0,
+    config: {
+      baseClass: ['quadruped', 'biped', 'quadruped'][gameState.round % 3],
+      stats: {
+        speed: Math.min(8, 2 + Math.floor(gameState.round * 0.7)),
+        strength: Math.min(9, 2 + Math.floor(gameState.round * 0.85)),
+        dexterity: 3,
+        perception: 3
+      },
+      mutations: {
+        carapace: gameState.round >= 4,
+        fireBreath: gameState.round >= 6
+      }
+    }
+  };
+
+  let particles = [];
+  let projectiles = [];
+  let floatingTexts = [];
+  let pointerTarget = null;
+  let finished = false;
+  let t = 0;
+
+  function addFloatText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 1.0 });
+  }
+
+  function playerMeleeAttack() {
+    if (finished || player.attackCd > 0) return;
+    player.attackCd = Math.max(0.32, 0.65 - gameState.stats.dexterity * 0.03);
+    player.slashAnim = 0.22;
+    SoundFX.play('shoot');
+
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 110) {
+      const dmg = Math.round(12 + str * 4.5);
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      SoundFX.play('hit');
+      addFloatText(enemy.x, enemy.y - 50, `-${dmg}`, '#fb7185');
+      // 2D Knockback
+      const angle = Math.atan2(dy, dx);
+      const b = arenaBounds();
+      enemy.x = Math.min(b.maxX, Math.max(b.minX, enemy.x + Math.cos(angle) * 28));
+      enemy.y = Math.min(b.maxY, Math.max(b.minY, enemy.y + Math.sin(angle) * 28));
+    }
+  }
+
+  activeChallenge = {
+    onAction: playerMeleeAttack,
+    onPointer: (px, py) => {
+      pointerTarget = { x: px, y: py };
+    }
+  };
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    if (document.getElementById('screen-minigame').classList.contains('hidden')) return;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    t += dt;
+
+    const b = arenaBounds();
+    const moveSpeed = 185 + spd * 26;
+    let vx = 0;
+    let vy = 0;
+
+    if (keysPressed['ArrowLeft'] || keysPressed['KeyA']) { vx -= 1; pointerTarget = null; }
+    if (keysPressed['ArrowRight'] || keysPressed['KeyD']) { vx += 1; pointerTarget = null; }
+    if (keysPressed['ArrowUp'] || keysPressed['KeyW']) { vy -= 1; pointerTarget = null; }
+    if (keysPressed['ArrowDown'] || keysPressed['KeyS']) { vy += 1; pointerTarget = null; }
+
+    if (pointerTarget !== null) {
+      const dx = pointerTarget.x - player.x;
+      const dy = pointerTarget.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 12) {
+        vx = dx / dist;
+        vy = dy / dist;
+      } else {
+        pointerTarget = null;
+      }
+    } else if (vx !== 0 || vy !== 0) {
+      const len = Math.hypot(vx, vy);
+      vx /= len;
+      vy /= len;
+    }
+
+    if (!finished && (vx !== 0 || vy !== 0)) {
+      player.x = Math.min(b.maxX, Math.max(b.minX, player.x + vx * moveSpeed * dt));
+      player.y = Math.min(b.maxY, Math.max(b.minY, player.y + vy * moveSpeed * dt));
+      if (Math.abs(vx) > 0.1) player.facing = Math.sign(vx);
+    } else if (!finished) {
+      player.facing = enemy.x >= player.x ? 1 : -1;
+    }
+
+    player.aimAngle = Math.atan2(enemy.y - player.y, enemy.x - player.x);
+    player.attackCd = Math.max(0, player.attackCd - dt);
+    player.slashAnim = Math.max(0, player.slashAnim - dt);
+    enemy.slashAnim = Math.max(0, enemy.slashAnim - dt);
+
+    // Auto-Mutation: Fire Breath 2D cone aimed toward enemy
+    if (!finished && gameState.mutations.fireBreath) {
+      player.fireCd -= dt;
+      if (player.fireCd <= 0) {
+        player.fireCd = 3.2;
+        SoundFX.play('fire');
+        const baseAngle = player.aimAngle;
+        for (let i = 0; i < 16; i++) {
+          const spread = baseAngle + (Math.random() - 0.5) * 0.55;
+          const speed = 240 + Math.random() * 170;
+          particles.push({
+            x: player.x + Math.cos(baseAngle) * 28,
+            y: player.y + Math.sin(baseAngle) * 28,
+            vx: Math.cos(spread) * speed,
+            vy: Math.sin(spread) * speed,
+            life: 0.45 + Math.random() * 0.25,
+            color: i % 2 === 0 ? '#f97316' : '#facc15'
+          });
+        }
+        const distToEnemy = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+        if (distToEnemy < 200) {
+          const fireDmg = 18 + str * 2;
+          enemy.hp = Math.max(0, enemy.hp - fireDmg);
+          addFloatText(enemy.x, enemy.y - 65, `🔥 -${fireDmg}`, '#fb923c');
+        }
+      }
+    }
+
+    // Auto-Mutation: Venom Spit 2D homing-angled projectile
+    if (!finished && gameState.mutations.venomSpit) {
+      player.venomCd -= dt;
+      if (player.venomCd <= 0) {
+        player.venomCd = 2.4;
+        SoundFX.play('shoot');
+        const angle = player.aimAngle;
+        projectiles.push({
+          x: player.x + Math.cos(angle) * 26,
+          y: player.y + Math.sin(angle) * 26,
+          vx: Math.cos(angle) * 430,
+          vy: Math.sin(angle) * 430,
+          dmg: 14 + gameState.stats.perception * 2
+        });
+      }
+    }
+
+    // Enemy 2D AI pursuit & attacks
+    if (!finished) {
+      const dx = player.x - enemy.x;
+      const dy = player.y - enemy.y;
+      const dist = Math.hypot(dx, dy);
+      enemy.aimAngle = Math.atan2(dy, dx);
+      if (Math.abs(dx) > 4) enemy.facing = dx >= 0 ? 1 : -1;
+      const enemySpeed = 135 + enemy.config.stats.speed * 18;
+
+      if (dist > 74) {
+        enemy.x += (dx / dist) * enemySpeed * dt;
+        enemy.y += (dy / dist) * enemySpeed * dt;
+      } else {
+        enemy.attackCd -= dt;
+        if (enemy.attackCd <= 0) {
+          enemy.attackCd = Math.max(0.65, 1.25 - gameState.round * 0.06);
+          enemy.slashAnim = 0.2;
+
+          // Wings evasion check
+          const evadeChance = gameState.mutations.wings ? 0.32 : 0.05;
+          if (Math.random() < evadeChance) {
+            SoundFX.play('dodge');
+            addFloatText(player.x, player.y - 55, '🪽 EVADED!', '#38bdf8');
+          } else {
+            let incoming = 10 + enemy.config.stats.strength * 3.5;
+            if (gameState.mutations.carapace) {
+              incoming = Math.round(incoming * 0.55);
+            }
+            player.hp = Math.max(0, player.hp - incoming);
+            SoundFX.play('hit');
+            addFloatText(player.x, player.y - 50, `-${incoming}`, '#f87171');
+          }
+        }
+      }
+    }
+
+    // Update 2D projectiles & particles
+    projectiles.forEach(p => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (Math.hypot(p.x - enemy.x, p.y - enemy.y) < 36) {
+        enemy.hp = Math.max(0, enemy.hp - p.dmg);
+        addFloatText(enemy.x, enemy.y - 55, `🧪 -${p.dmg}`, '#a3e635');
+        p.dead = true;
+      }
+    });
+    projectiles = projectiles.filter(p => !p.dead && p.x > 0 && p.x < canvas.width && p.y > 0 && p.y < canvas.height);
+
+    particles.forEach(pt => {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+    });
+    particles = particles.filter(pt => pt.life > 0);
+
+    floatingTexts.forEach(ft => {
+      ft.y -= dt * 32;
+      ft.life -= dt * 1.1;
+    });
+    floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+    document.getElementById('mg-status-pill').textContent =
+      `Your HP: ${player.hp}  vs  Apex Rival HP: ${enemy.hp}`;
+
+    // Check win/loss
+    if (!finished && (player.hp <= 0 || enemy.hp <= 0)) {
+      finished = true;
+      const won = enemy.hp <= 0;
+      SoundFX.play(won ? 'win' : 'lose');
+      setTimeout(() => {
+        completeChallenge(
+          won,
+          won ? `Defeated Rival (${player.hp} HP left)` : 'Defeated in Arena',
+          won ? 5 : 2
+        );
+      }, 700);
+    }
+
+    // Render Top-Down Arena Floor & Grid
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Arena boundary ring/box
+    ctx.fillStyle = '#0c1322';
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(b.minX - 25, b.minY - 25, (b.maxX - b.minX) + 50, (b.maxY - b.minY) + 50, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle tactical grid inside top-down arena
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
+    ctx.lineWidth = 1;
+    for (let gx = b.minX; gx <= b.maxX; gx += 60) {
+      ctx.beginPath();
+      ctx.moveTo(gx, b.minY - 20);
+      ctx.lineTo(gx, b.maxY + 20);
+      ctx.stroke();
+    }
+    for (let gy = b.minY; gy <= b.maxY; gy += 60) {
+      ctx.beginPath();
+      ctx.moveTo(b.minX - 20, gy);
+      ctx.lineTo(b.maxX + 20, gy);
+      ctx.stroke();
+    }
+
+    // Ground shadows under creatures for top-down depth
+    function drawShadow(x, y, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 24, 28, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawShadow(player.x, player.y, 'rgba(16, 185, 129, 0.22)');
+    drawShadow(enemy.x, enemy.y, 'rgba(244, 63, 94, 0.22)');
+
+    // Health bars above combatants
+    function drawHpBar(x, y, hp, maxHp, color) {
+      const w = 84;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x - w / 2, y, w, 8);
+      ctx.fillStyle = color;
+      ctx.fillRect(x - w / 2, y, w * Math.max(0, hp / maxHp), 8);
+    }
+
+    drawHpBar(player.x, player.y - 62, player.hp, player.maxHp, '#10b981');
+    drawHpBar(enemy.x, enemy.y - 62, enemy.hp, enemy.maxHp, '#f43f5e');
+
+    // Draw combatants sorted by Y depth so overlapping looks natural
+    const renderOrder = [
+      { y: player.y, draw: () => drawCreature(ctx, player.x, player.y, 1.25, gameState, t, player.facing) },
+      { y: enemy.y, draw: () => drawCreature(ctx, enemy.x, enemy.y, 1.25, enemy.config, t, enemy.facing) }
+    ].sort((a, b) => a.y - b.y);
+    renderOrder.forEach(item => item.draw());
+
+    // Directional 2D melee slash arcs
+    if (player.slashAnim > 0) {
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, 52, player.aimAngle - 0.75, player.aimAngle + 0.75);
+      ctx.stroke();
+    }
+    if (enemy.slashAnim > 0) {
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(enemy.x, enemy.y, 52, enemy.aimAngle - 0.75, enemy.aimAngle + 0.75);
+      ctx.stroke();
+    }
+    if (enemy.slashAnim > 0) {
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(enemy.x + enemy.facing * 42, enemy.y - 10, 32, -0.8, 0.8);
+      ctx.stroke();
+    }
+
+    // Venom projectiles
+    projectiles.forEach(p => {
+      ctx.fillStyle = '#a3e635';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Fire particles (clamped radius to avoid negative IndexSizeError)
+    particles.forEach(pt => {
+      const r = Math.max(0, pt.life * 14);
+      if (r <= 0) return;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Floating combat text
+    floatingTexts.forEach(ft => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life);
+      ctx.font = '800 15px Orbitron, sans-serif';
+      ctx.fillStyle = ft.color;
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+
+    challengeLoopId = requestAnimationFrame(loop);
+  }
+  challengeLoopId = requestAnimationFrame(loop);
+}
+
+// ----------------------------------------------------------------------------
+// MINIGAME 4: METEOR & BOULDER AVALANCHE (Speed, Perception, Carapace)
+// ----------------------------------------------------------------------------
+function startAvalancheChallenge(canvas) {
+  const ctx = canvas.getContext('2d');
+  const spd = gameState.stats.speed;
+  const perc = gameState.stats.perception;
+
+  document.getElementById('mg-title').textContent = '☄️ METEOR AVALANCHE SURVIVAL';
+  document.getElementById('mg-controls-hint').innerHTML =
+    `Dodge falling meteors with <span class="text-cyan-400 font-bold">LEFT / RIGHT</span> or <span class="text-cyan-400 font-bold">TAP SIDE</span>!`;
+
+  const groundY = canvas.height * 0.78;
+  const surviveGoal = 13 + gameState.round;
+  let elapsed = 0;
+  let playerX = canvas.width * 0.5;
+  let facing = 1;
+  let shieldCharges = gameState.mutations.carapace ? 1 : 0;
+  let meteors = [];
+  let spawnTimer = 0.4;
+  let pointerX = null;
+  let finished = false;
+  let t = 0;
+
+  activeChallenge = {
+    onPointer: (px) => {
+      pointerX = px;
+    }
+  };
+
+  let lastTs = performance.now();
+  function loop(ts) {
+    if (document.getElementById('screen-minigame').classList.contains('hidden')) return;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    t += dt;
+
+    if (!finished) {
+      elapsed += dt;
+    }
+
+    const moveSpeed = 185 + spd * 30;
+    let dir = 0;
+    if (keysPressed['ArrowLeft'] || keysPressed['KeyA']) {
+      dir = -1;
+      pointerX = null;
+    }
+    if (keysPressed['ArrowRight'] || keysPressed['KeyD']) {
+      dir = 1;
+      pointerX = null;
+    }
+    if (pointerX !== null) {
+      const diff = pointerX - playerX;
+      if (Math.abs(diff) > 8) dir = Math.sign(diff);
+      else pointerX = null;
+    }
+
+    if (!finished && dir !== 0) {
+      playerX = Math.min(canvas.width - 40, Math.max(40, playerX + dir * moveSpeed * dt));
+      facing = dir;
+    }
+
+    // Spawn meteors
+    spawnTimer -= dt;
+    if (!finished && spawnTimer <= 0) {
+      spawnTimer = Math.max(0.24, 0.62 - gameState.round * 0.045);
+      const radius = 18 + Math.random() * 16;
+      // Bias some meteors near player so movement matters
+      const targetX = Math.random() < 0.45
+        ? Math.min(canvas.width - 40, Math.max(40, playerX + (Math.random() - 0.5) * 220))
+        : 40 + Math.random() * (canvas.width - 80);
+
+      meteors.push({
+        x: targetX,
+        y: -40,
+        vy: 260 + gameState.round * 28 + Math.random() * 110,
+        radius
+      });
+    }
+
+    // Update meteors & check collision
+    for (const m of meteors) {
+      m.y += m.vy * dt;
+      const dist = Math.hypot(m.x - playerX, m.y - (groundY - 24));
+      if (!finished && dist < m.radius + 20) {
+        if (shieldCharges > 0) {
+          shieldCharges--;
+          m.dead = true;
+          SoundFX.play('dodge');
+        } else {
+          finished = true;
+          SoundFX.play('lose');
+          setTimeout(() => {
+            completeChallenge(false, `Survived ${elapsed.toFixed(1)}s / ${surviveGoal}s`, 2);
+          }, 500);
+        }
+      }
+    }
+    meteors = meteors.filter(m => !m.dead && m.y < groundY + 40);
+
+    const remaining = Math.max(0, surviveGoal - elapsed).toFixed(1);
+    document.getElementById('mg-status-pill').textContent =
+      `Survive: ${remaining}s ${shieldCharges > 0 ? '• 🛡️ Carapace Ready' : ''}`;
+
+    if (!finished && elapsed >= surviveGoal) {
+      finished = true;
+      SoundFX.play('win');
+      setTimeout(() => {
+        completeChallenge(true, `Survived Full ${surviveGoal}s!`, 5);
+      }, 500);
+    }
+
+    // Draw Scene
+    ctx.fillStyle = '#060a14';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Ground
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(canvas.width, groundY);
+    ctx.stroke();
+
+    // Perception early warning zones on ground
+    meteors.forEach(m => {
+      if (perc >= 3) {
+        const warnAlpha = Math.min(0.65, 0.15 + perc * 0.06);
+        ctx.fillStyle = `rgba(244, 63, 94, ${warnAlpha})`;
+        ctx.beginPath();
+        ctx.ellipse(m.x, groundY, m.radius * 1.15, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Meteor body
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(m.x - m.radius * 0.25, m.y - m.radius * 0.25, m.radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Draw Player
+    drawCreature(ctx, playerX, groundY - 26, 1.2, gameState, t, facing);
+
+    challengeLoopId = requestAnimationFrame(loop);
+  }
+  challengeLoopId = requestAnimationFrame(loop);
+}
+
+// ============================================================================
+// CHALLENGE COMPLETION, PROGRESSION & ENDGAME FLOW
+// ============================================================================
+function completeChallenge(won, metricText, evoEarned) {
+  activeChallenge = null;
+  if (challengeLoopId) {
+    cancelAnimationFrame(challengeLoopId);
+    challengeLoopId = null;
+  }
+
+  gameState.evoPoints += evoEarned;
+  if (!won) {
+    gameState.hearts = Math.max(0, gameState.hearts - 1);
+  }
+  updateTopHUD();
+
+  const modal = document.getElementById('modal-result');
+  document.getElementById('res-icon').textContent = won ? '🏆' : '💥';
+  document.getElementById('res-title').textContent = won ? 'TRIAL CLEARED!' : 'TRIAL FAILED!';
+  document.getElementById('res-title').className = won
+    ? 'font-display font-black text-2xl sm:text-3xl text-emerald-400 mb-1'
+    : 'font-display font-black text-2xl sm:text-3xl text-rose-400 mb-1';
+  document.getElementById('res-subtitle').textContent = won
+    ? 'Your evolutionary adaptations proved superior.'
+    : 'Your organism suffered heavy trauma, but salvaged genetic data.';
+  document.getElementById('res-metric').textContent = metricText;
+  document.getElementById('res-evo').textContent = `+${evoEarned} EVO`;
+
+  const lifeRow = document.getElementById('res-life-row');
+  if (!won) lifeRow.classList.remove('hidden');
+  else lifeRow.classList.add('hidden');
+
+  modal.classList.remove('hidden');
+}
+
+function continueAfterResult() {
+  document.getElementById('modal-result').classList.add('hidden');
+
+  // Check Defeat
+  if (gameState.hearts <= 0) {
+    triggerGameOver(false);
+    return;
+  }
+
+  // Check Standard Victory
+  if (!gameState.endless && gameState.round >= gameState.maxRounds) {
+    triggerGameOver(true);
+    return;
+  }
+
+  gameState.round += 1;
+  openEvolutionLab();
+}
+
+function triggerGameOver(victory) {
+  const modal = document.getElementById('modal-gameover');
+  document.getElementById('go-icon').textContent = victory ? '👑' : '💀';
+  document.getElementById('go-title').textContent = victory ? 'APEX PREDATOR!' : 'EXTINCTION EVENT';
+  document.getElementById('go-desc').textContent = victory
+    ? `You conquered all ${gameState.maxRounds} randomized trials and reached the pinnacle of evolution.`
+    : `Your lineage perished on Round ${gameState.round}. Adapt your mutations differently next run!`;
+
+  document.getElementById('go-rounds').textContent = victory
+    ? `${gameState.round} / ${gameState.maxRounds}`
+    : `${gameState.round - 1} Cleared`;
+
+  const mutCount = Object.values(gameState.mutations).filter(Boolean).length;
+  document.getElementById('go-mutations').textContent = `${mutCount} / ${MUTATIONS_CATALOG.length}`;
+
+  const endlessBtn = document.getElementById('btn-endless');
+  if (victory) endlessBtn.classList.remove('hidden');
+  else endlessBtn.classList.add('hidden');
+
+  modal.classList.remove('hidden');
+
+  // Render final creature portrait
+  const goCanvas = document.getElementById('go-creature-canvas');
+  const ctx = goCanvas.getContext('2d');
+  ctx.clearRect(0, 0, goCanvas.width, goCanvas.height);
+  drawCreature(ctx, 96, 68, 1.4, gameState, 0.5, 1);
+}
+
+function enterEndlessMode() {
+  document.getElementById('modal-gameover').classList.add('hidden');
+  gameState.endless = true;
+  gameState.round += 1;
+  openEvolutionLab();
+}
+
+function resetToTitle() {
+  document.getElementById('modal-gameover').classList.add('hidden');
+  showScreen('screen-select');
+  if (!titleAnimId) {
+    titleAnimId = requestAnimationFrame(renderTitlePreviews);
+  }
+}
+</script>
+</body>
+</html>
